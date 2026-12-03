@@ -1041,6 +1041,28 @@ class TestLoft(unittest.TestCase):
         self.assertEqual(mock_is_valid.call_count, 2)
         mock_clean.assert_called_once()
 
+    def test_loft_degenerate_sections(self):
+        # Issue #1354: the boundary of a sphere or cone face has an edge collapsed
+        # to a point, which hangs the kernel's loft
+        sphere_face = Sphere(1).face()
+        cone_face = Cone(1, 0, 2).faces().filter_by(GeomType.CONE)[0]
+        cases = {
+            "spheres": Sphere(1) + Pos(1, 1, 1) * Sphere(1),
+            "sphere faces": [sphere_face, Pos(1, 1, 1) * sphere_face],
+            "cone faces": [cone_face, Pos(Z=3) * cone_face],
+            "rect then cone": [Face.make_rect(2, 2), Pos(Z=3) * cone_face],
+            "vertex then sphere": [Vertex(0, 0, -3), sphere_face],
+        }
+        for name, sections in cases.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "degenerate edge"):
+                    loft(sections)
+
+    def test_loft_compound_of_faces(self):
+        # A Compound of faces, like a Sketch, is a valid set of sections
+        sections = Compound([Face.make_rect(2, 2), Pos(Z=2) * Face.make_rect(1, 1)])
+        self.assertAlmostEqual(loft(sections).volume, 2 * (4 + 2 + 1) / 3, 5)
+
 
 class TestProjectToShape(unittest.TestCase):
     def test_pending_faces_onto_the_part(self):

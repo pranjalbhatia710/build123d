@@ -258,6 +258,19 @@ class TestSolid(unittest.TestCase):
         with self.assertRaises(ValueError):
             Solid.loft([Wire.make_rect(1, 1)])
 
+    def test_loft_refuses_a_degenerate_section(self):
+        # The boundary of a sphere or cone face has an edge collapsed to a point,
+        # which hangs the kernel's loft (#1354)
+        sphere_face = Solid.make_sphere(1).faces()[0]
+        cone_face = Solid.make_cone(1, 0, 2).faces().filter_by(GeomType.CONE)[0]
+        for face in (sphere_face, cone_face):
+            sections = [face.outer_wire(), Pos(1, 1, 3) * face.outer_wire()]
+            with self.subTest(face.geom_type):
+                with self.assertRaisesRegex(ValueError, "degenerate edge"):
+                    Solid.loft(sections)
+                with self.assertRaisesRegex(ValueError, "degenerate edge"):
+                    Shell.loft(sections)
+
     def test_loft_with_vertices(self):
         loft = Solid.loft(
             [Vertex(0, 0, -1), Wire.make_rect(1, 1.5), Vertex(0, 0, 1)], True

@@ -259,6 +259,7 @@ def _make_loft(
 
     Raises:
         ValueError: Too few wires
+        ValueError: A wire has a degenerate edge
 
     Returns:
         TopoDS_Shape: Lofted object
@@ -292,6 +293,21 @@ def _make_loft(
             raise ValueError(
                 "The vertices must be at the beginning and end of the list"
             )
+
+    # A degenerate edge, a side of a surface collapsed to a point at the pole of
+    # a sphere face or the apex of a cone face, makes the kernel's loft builder
+    # never return or fail with an error that says nothing useful
+    for obj in objs:
+        if isinstance(obj.wrapped, TopoDS_Wire):
+            explorer = TopExp_Explorer(obj.wrapped, TopAbs_ShapeEnum.TopAbs_EDGE)
+            while explorer.More():
+                if BRep_Tool.Degenerated_s(TopoDS.Edge(explorer.Current())):
+                    raise ValueError(
+                        "A loft section can't have a degenerate edge, as the "
+                        "boundary of a sphere or cone face has at its pole or "
+                        "apex."
+                    )
+                explorer.Next()
 
     loft_builder = BRepOffsetAPI_ThruSections(filled, ruled)
 
